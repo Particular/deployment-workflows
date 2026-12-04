@@ -55,7 +55,7 @@ runs:
 
         # Get highest-versioned releases
         $repository = "${{ github.repository }}"
-        $releases = Invoke-WebRequest -Uri "https://api.github.com/repos/$repository/releases" -UseBasicParsing |
+        $releases = Invoke-WebRequest -Uri "https://api.github.com/repos/$repository/releases" -Authentication Bearer -Token (ConvertTo-SecureString "${{ github.token }}" -AsPlainText)  |
             ConvertFrom-Json -ErrorAction Stop
         $releasedVersions = $releases |
             where Draft -eq $false |
