@@ -172,15 +172,15 @@ publish:
 
 Downloads matching release assets and publishes them to the PowerShell gallery for the target environment.
 
-- `staging`: assets come from the **draft** release named `version`; pushed to the Feedz gallery.
+- `staging`: assets come from the **draft** release named `version`; pushed to the staging gallery.
 - `production`: assets come from the **published** release tagged `version`; pushed to the PowerShell Gallery.
 
-**Assumes:** the release already has the assets; the gallery variables/secrets below are available to the caller. The gallery is registered if missing.
+**Assumes:** the release already has the assets; the gallery variables/secrets below are available to the caller.
 
-| | `staging` | `production` |
-|---|---|---|
-| vars | `FEEDZ_GALLERY_NAME`, `FEEDZ_GALLERY_SOURCE_LOCATION` | `POWERSHELL_GALLERY_NAME`, `POWERSHELL_GALLERY_SOURCE_LOCATION` |
-| secret | `FEEDZ_GALLERY_KEY` | `POWERSHELL_GALLERY_KEY` |
+|||
+| --- | --- |
+| vars | `STAGING_POWERSHELL_GALLERY_NAME`, `STAGING_POWERSHELL_GALLERY_URI` |
+| secrets | `STAGING_POWERSHELL_GALLERY_KEY`, `POWERSHELL_GALLERY_KEY` |
 
 ```yaml
 # Basic

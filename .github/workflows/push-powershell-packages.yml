@@ -82,16 +82,17 @@ jobs:
         run: |
           if ("${{ inputs.deploy-environment }}" -eq 'production')
           {
-            $galleryName = "${{ vars.POWERSHELL_GALLERY_NAME }}"
-            $gallerySource = "${{ vars.POWERSHELL_GALLERY_SOURCE_LOCATION }}"
+            $galleryName = 'PSGallery'
             $galleryKey = "${{ secrets.POWERSHELL_GALLERY_KEY }}"
           }
           else
           {
-            $galleryName = "${{ vars.FEEDZ_GALLERY_NAME }}"
-            $gallerySource = "${{ vars.FEEDZ_GALLERY_SOURCE_LOCATION }}"
-            $galleryKey = "${{ secrets.FEEDZ_GALLERY_KEY }}"
+            $galleryName = "${{ vars.STAGING_POWERSHELL_GALLERY_NAME }}"
+            $galleryKey = "${{ secrets.STAGING_POWERSHELL_GALLERY_KEY }}"
           }
+
+          Reset-PSResourceRepository -Confirm:$false
+          Register-PSResourceRepository -Name ${{ vars.STAGING_POWERSHELL_GALLERY_NAME }} -Uri ${{ vars.STAGING_POWERSHELL_GALLERY_URI }}
 
           if ('${{ inputs.dry-run }}' -eq 'true')
           {
@@ -99,12 +100,6 @@ jobs:
           }
           else
           {
-            $repo = Get-PSResourceRepository -Name $galleryName -ErrorAction Ignore
-
-            if ($null -eq $repo)
-            {
-              Register-PSResourceRepository -Name $galleryName -Uri $gallerySource -Trusted
-            }
             $psModules = Get-ChildItem powershellModules -File
             Write-Output "Pushing $($psModules.Count) PowerShell module package(s) to ${galleryName}:"
             $psModules | ForEach-Object { Write-Output " - $($_.Name)" }
