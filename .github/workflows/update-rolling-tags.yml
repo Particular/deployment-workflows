@@ -29,10 +29,6 @@ jobs:
             @{ Name = "v$major.$minor"; Pattern = "^v$major\.$minor\.\d+$" }
           )
 
-          Write-Output "Tagging v${{ github.ref_name }} to match ${{ github.ref_name }} (${{ github.sha }})."
-          git tag --force v${{ github.ref_name }} ${{ github.sha }}
-          git push origin v${{ github.ref_name }} --force
-
           foreach ($rolling in $rollingTags)
           {
             $highest = $stableTags | Where-Object { $_ -match $rolling.Pattern } | ForEach-Object { [version]$_.TrimStart('v') } | Sort-Object -Descending | Select-Object -First 1
