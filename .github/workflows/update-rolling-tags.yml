@@ -2,7 +2,7 @@ name: Update Rolling Tags
 on:
   push:
     tags:
-      - '[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 permissions:
   contents: write
 defaults:
@@ -18,15 +18,15 @@ jobs:
           fetch-tags: true
       - name: Update rolling tags
         run: |
-          $pushed = [version]'${{ github.ref_name }}'
+          $pushed = [version]'${{ github.ref_name }}'.TrimStart('v')
           $major = $pushed.Major
           $minor = $pushed.Minor
 
-          $stableTags = git tag --list | Where-Object { $_ -match '^\d+\.\d+\.\d+$' }
+          $stableTags = git tag --list | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
 
           $rollingTags = @(
-            @{ Name = "v$major"; Pattern = "^$major\.\d+\.\d+$" },
-            @{ Name = "v$major.$minor"; Pattern = "^$major\.$minor\.\d+$" }
+            @{ Name = "v$major"; Pattern = "^v$major\.\d+\.\d+$" },
+            @{ Name = "v$major.$minor"; Pattern = "^v$major\.$minor\.\d+$" }
           )
 
           Write-Output "Tagging v${{ github.ref_name }} to match ${{ github.ref_name }} (${{ github.sha }})."
@@ -35,7 +35,7 @@ jobs:
 
           foreach ($rolling in $rollingTags)
           {
-            $highest = $stableTags | Where-Object { $_ -match $rolling.Pattern } | ForEach-Object { [version]$_ } | Sort-Object -Descending | Select-Object -First 1
+            $highest = $stableTags | Where-Object { $_ -match $rolling.Pattern } | ForEach-Object { [version]$_.TrimStart('v') } | Sort-Object -Descending | Select-Object -First 1
 
             if ($pushed -lt $highest)
             {
