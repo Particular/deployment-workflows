@@ -209,7 +209,7 @@ push-ps:
 
 Uploads a release's info (tag, URL, publish date, `.exe` assets) as JSON to `s3://<bucket>/<product lowercase>.txt`, then verifies the upload.
 
-**Assumes:** the release is published (not draft/prerelease), tagged `X.Y.Z`, and has at least one `.exe` asset. Bucket is in `us-west-2`.
+**Assumes:** the release is published (not draft/prerelease), tagged `X.Y.Z`, and has at least one `.exe` asset. Bucket is in `us-east-1`.
 
 ```yaml
 # Basic
