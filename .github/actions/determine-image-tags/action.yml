@@ -34,6 +34,7 @@ runs:
 
         Write-Output "Received version: $version"
         $isMatch = $version -match '^(?<Major>\d+)\.(?<Minor>\d+)\.(?<Patch>\d+)(-(?<PrereleaseLabel>[\w\-\.]+))?$'
+
         if ( -not $isMatch)
         {
           throw "Invalid version $version"
@@ -48,71 +49,94 @@ runs:
         $prereleaseLabel = $Matches.PrereleaseLabel
         $isPrerelease = -not -not $prereleaseLabel
 
-        echo "major=$major" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
-        echo "minor=$minor" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
-        echo "patch=$patch" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
-        echo "prerelease=$prereleaseLabel" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
+        Write-Output "major=$major" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
+        Write-Output "minor=$minor" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
+        Write-Output "patch=$patch" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
+        Write-Output "prerelease=$prereleaseLabel" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
 
-        # Get highest-versioned releases
-        $repository = "${{ github.repository }}"
-        $releases = Invoke-WebRequest -Uri "https://api.github.com/repos/$repository/releases" -Authentication Bearer -Token (ConvertTo-SecureString "${{ github.token }}" -AsPlainText)  |
-            ConvertFrom-Json -ErrorAction Stop
-        $releasedVersions = $releases |
-            where Draft -eq $false |
-            where Prerelease -eq $false |
-            where Name -match '^\d+\.\d+\.\d+$' |  # Ignore prerelease tags
-            select -ExpandProperty tag_name
-
-        $latestVersion = $releasedVersions |
-            Sort-Object { [System.Version]$_ } -Descending |
-            select -First 1
-        Write-Output "Latest released version on GitHub = $latestVersion"
-
-        $latestForMajor = $releasedVersions |
-            where { ([System.Version]$_).Major -eq $major } |
-            Sort-Object { [System.Version]$_ } -Descending |
-            select -First 1
-        Write-Output "Latest released v$major version on GitHub = $latestForMajor"
-
-        $latestForMinor = $releasedVersions |
-            where { ([System.Version]$_).Major -eq $major -and ([System.Version]$_).Minor -eq $minor } |
-            Sort-Object { [System.Version]$_ } -Descending |
-            select -First 1
-        Write-Output "Latest released v$major.$minor version on GitHub = $latestForMinor"
-
+        Write-Output "Major = $major, Minor = $minor, Patch = $patch, PrereleaseLabel = $prereleaseLabel, IsPrerelease = $isPrerelease"
         Write-Output "Determining image tags..."
+
         $tags = @($version)
-
         $isLatest = $false
-        if ( -not $isPrerelease ) {
-          $vNew = [System.Version]$version
-          $vPrev = [System.Version]$latestVersion
-          $vPrevForMajor = [System.Version]$latestForMajor
-          $vPrevForMinor = [System.Version]$latestForMinor
 
-          if ($vNew -ge $vPrev) {
-            $isLatest = $true
-            $tags += 'latest'
-          }
+        if ( -not $isPrerelease )
+        {
+            $repository = "${{ github.repository }}"
 
-          # $vPrevForMajor is $null for a brand-new major; vNew -ge $null evaluates to true, so the floating
-          # major tag is applied. Otherwise, only move it forward when this version is the newest for its major
-          # (skips it for a backport/patch to an older major tag).
-          if ($vNew -ge $vPrevForMajor) {
-            $tags += "$major"
-          }
+            $pagesRemaining = $true
+            $pageNumber = 1
+            $releases = $null
 
-          # Same reasoning as above, but for the minor tag.
-          if ($vNew -ge $vPrevForMinor) {
-            $tags += "$major.$minor"
-          }
+            while ($pagesRemaining)
+            {
+                $request = Invoke-WebRequest -Uri "https://api.github.com/repos/$repository/releases?per_page=100&page=$pageNumber" -Authentication Bearer -Token (ConvertTo-SecureString "${{ github.token }}" -AsPlainText)
+                $releases += $request | ConvertFrom-Json -ErrorAction Stop
+                $linkHeader = $request.Headers["link"]
+
+                if (($null -eq $releases) -or ($null -eq $linkHeader))
+                {
+                    break
+                }
+
+                $linkHeaderValue = $request.Headers["link"][0]
+                $pagesRemaining = $linkHeaderValue.Contains('rel="next"')
+                $pageNumber++
+            }
+
+            $releasedVersions = @($releases) |
+                Where-Object Draft -eq $false |
+                Where-Object Prerelease -eq $false |
+                Where-Object Name -match '^\d+\.\d+\.\d+$' |  # Ignore prerelease tags
+                Select-Object -ExpandProperty tag_name
+
+            $latestVersion = $releasedVersions |
+                Sort-Object { [System.Version]$_ } -Descending |
+                Select-Object -First 1
+
+            Write-Output "Latest released version on GitHub = $latestVersion"
+
+            $latestForMajor = $releasedVersions |
+                Where-Object { ([System.Version]$_).Major -eq $major } |
+                Sort-Object { [System.Version]$_ } -Descending |
+                Select-Object -First 1
+
+            Write-Output "Latest released v$major version on GitHub = $latestForMajor"
+
+            $latestForMinor = $releasedVersions |
+                Where-Object { ([System.Version]$_).Major -eq $major -and ([System.Version]$_).Minor -eq $minor } |
+                Sort-Object { [System.Version]$_ } -Descending |
+                Select-Object -First 1
+
+            Write-Output "Latest released v$major.$minor version on GitHub = $latestForMinor"
+
+            $version = [System.Version]$version
+            $latestVersion = [System.Version]$latestVersion
+            $latestForMajor = [System.Version]$latestForMajor
+            $latestForMinor = [System.Version]$latestForMinor
+
+            if ($version -ge $latestVersion) {
+              $isLatest = $true
+              $tags += 'latest'
+            }
+
+            # $latestForMajor is $null for a brand-new major; $version -ge $null evaluates to true, so the floating
+            # major tag is applied. Otherwise, only move it forward when this version is the newest for its major
+            # (skips it for a backport/patch to an older major tag).
+
+            if ($version -ge $latestForMajor) {
+              $tags += "$major"
+            }
+
+            # Same reasoning as above, but for the minor tag.
+            if ($version -ge $latestForMinor) {
+              $tags += "$major.$minor"
+            }
         }
-
-        Write-Output "Major = $major, Minor = $minor, Patch = $patch, PrereleaseLabel = $prereleaseLabel, IsPrerelease = $isPrerelease, IsLatest = $isLatest"
 
         Write-Output "Tags to apply:"
         $tags | ForEach-Object { Write-Output " * '$_'" }
 
         $tagsDelimited = $tags -Join ','
-        echo "image-tags=$tagsDelimited" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
-        echo "latest=$($isLatest.ToString().ToLower())" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
+        Write-Output "image-tags=$tagsDelimited" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
+        Write-Output "latest=$($isLatest.ToString().ToLower())" | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf-8 -Append
