@@ -20,7 +20,20 @@ runs:
       shell: pwsh
       run: |
         $paths = '${{ inputs.asset-paths }}' -split ',' | ForEach-Object { $_.Trim() }
-        $assets = (Get-ChildItem -LiteralPath ($paths.Where({Test-Path $_})) -File -Recurse).FullName
+        $existingPaths = @($paths | Where-Object { Test-Path $_ })
+
+        # Repos that only ship container images have no asset paths, and Get-ChildItem doesn't accept an empty array.
+        $assets = @()
+        if ($existingPaths.Count -gt 0)
+        {
+          $assets = @(Get-ChildItem -LiteralPath $existingPaths -File -Recurse | ForEach-Object { $_.FullName })
+        }
+
+        if ($assets.Count -eq 0)
+        {
+          Write-Output "No assets found under '${{ inputs.asset-paths }}'. The draft release will have no attached files."
+        }
+
         Write-Output "Assets to attach: $assets"
         Write-Output "Creating draft release for ${{ github.event.repository.name }} ${{ github.ref_name }} at commit ${{ github.sha }}"
 

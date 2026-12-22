@@ -27,7 +27,7 @@ jobs:
 
 ### create-draft-release-with-assets
 
-Creates a draft GitHub release for the current `github.ref_name` and attaches every file found under the given paths.
+Creates a draft GitHub release for the current `github.ref_name` and attaches every file found under the given paths. Paths that don't exist are skipped, so repos without assets (e.g. container-only) get a release with no attached files.
 
 **Assumes:** artifacts are already built and sitting in the given paths. Job has `contents: write`.
 

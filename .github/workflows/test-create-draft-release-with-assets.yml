@@ -44,6 +44,22 @@ jobs:
           }
 
           Write-Output "OK"
+      - name: Create draft release when no asset paths exist
+        id: create-without-assets
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/missing1, test-assets/missing2
+          dry-run: true
+      - name: Verify no assets were resolved
+        run: |
+          $assets = '${{ steps.create-without-assets.outputs.assets }}'
+
+          if ($assets -ne '')
+          {
+            throw "Expected no resolved assets, got: $assets"
+          }
+
+          Write-Output "OK"
       - name: Verify no real release was created
         run: |
           gh release view '${{ github.ref_name }}' 2>$null
