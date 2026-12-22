@@ -29,7 +29,7 @@ jobs:
 
 Creates a draft GitHub release for the current `github.ref_name` and attaches every file found under the given paths. Fails if no files are found, unless `has-no-assets` is `true`, in which case finding files is an error.
 
-**Assumes:** consuming job has placed artifacts in the given paths or indicated there no artifacts. Job has `contents: write`.
+**Assumes:** consuming job has placed artifacts in the given paths or indicated there are no artifacts. Job has `contents: write`.
 
 ```yaml
 # Basic
