@@ -15,6 +15,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path test-assets/dir1/nested -Force | Out-Null
           New-Item -ItemType Directory -Path test-assets/dir2 -Force | Out-Null
+          New-Item -ItemType Directory -Path test-assets/empty -Force | Out-Null
           Set-Content -Path test-assets/dir1/file-a.txt -Value 'asset a'
           Set-Content -Path test-assets/dir1/nested/file-b.txt -Value 'asset b'
           Set-Content -Path test-assets/dir2/file-c.txt -Value 'asset c'
@@ -44,6 +45,85 @@ jobs:
           }
 
           Write-Output "OK"
+      - name: Create draft release when asset paths are missing
+        id: missing-paths
+        continue-on-error: true
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/missing1, test-assets/missing2
+          dry-run: true
+      - name: Create draft release when asset path is empty
+        id: empty-path
+        continue-on-error: true
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/empty
+          dry-run: true
+      - name: Verify no assets is an error by default
+        run: |
+          $outcomes = [ordered]@{
+            'missing paths' = '${{ steps.missing-paths.outcome }}'
+            'empty path' = '${{ steps.empty-path.outcome }}'
+          }
+
+          foreach ($scenario in $outcomes.Keys)
+          {
+            if ($outcomes[$scenario] -ne 'failure')
+            {
+              throw "Expected the action to fail for '$scenario', but outcome was '$($outcomes[$scenario])'."
+            }
+          }
+
+          Write-Output "OK: failed as expected"
+      - name: Create draft release when there are no assets
+        id: has-no-assets
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/missing1, test-assets/missing2
+          has-no-assets: true
+          dry-run: true
+      - name: Verify no assets were resolved
+        run: |
+          $assets = '${{ steps.has-no-assets.outputs.assets }}'
+
+          if ($assets -ne '')
+          {
+            throw "Expected no resolved assets, got: $assets"
+          }
+
+          Write-Output "OK"
+      - name: Create draft release from a glob
+        id: glob
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/dir2/*.txt
+          dry-run: true
+      - name: Verify glob was resolved
+        run: |
+          $assets = '${{ steps.glob.outputs.assets }}'
+
+          if ($assets -ne (Resolve-Path test-assets/dir2/file-c.txt).Path)
+          {
+            throw "Expected the glob to resolve to file-c.txt, got: $assets"
+          }
+
+          Write-Output "OK"
+      - name: Create draft release when assets exist but none are expected
+        id: unexpected-assets
+        continue-on-error: true
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/dir1
+          has-no-assets: true
+          dry-run: true
+      - name: Verify unexpected assets are an error
+        run: |
+          if ('${{ steps.unexpected-assets.outcome }}' -ne 'failure')
+          {
+            throw "Expected the action to fail, but outcome was '${{ steps.unexpected-assets.outcome }}'."
+          }
+
+          Write-Output "OK: failed as expected"
       - name: Verify no real release was created
         run: |
           gh release view '${{ github.ref_name }}' 2>$null

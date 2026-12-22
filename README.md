@@ -27,9 +27,9 @@ jobs:
 
 ### create-draft-release-with-assets
 
-Creates a draft GitHub release for the current `github.ref_name` and attaches every file found under the given paths.
+Creates a draft GitHub release for the current `github.ref_name` and attaches every file found under the given paths. Fails if no files are found, unless `has-no-assets` is `true`, in which case finding files is an error.
 
-**Assumes:** artifacts are already built and sitting in the given paths. Job has `contents: write`.
+**Assumes:** consuming job has placed artifacts in the given paths or indicated there are no artifacts. Job has `contents: write`.
 
 ```yaml
 # Basic
@@ -44,6 +44,7 @@ Creates a draft GitHub release for the current `github.ref_name` and attaches ev
   id: draft
   with:
     asset-paths: nugets/, powershellModules/, assets/*.zip # comma-separated paths/globs, searched recursively; default nugets,assets
+    has-no-assets: false                                   # true for repos without assets, e.g. container-only; default false
     dry-run: false                                         # default false
 - run: echo "${{ steps.draft.outputs.assets }}"            # comma-separated list of attached files
 ```
