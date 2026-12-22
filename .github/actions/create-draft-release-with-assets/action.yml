@@ -5,10 +5,10 @@ inputs:
     required: false
     default: 'nugets,assets'
     description: Comma-separated paths where asset files are located
-  allow-no-assets:
+  has-no-assets:
     required: false
     default: 'false'
-    description: If true, creates the draft release even when no asset files are found, e.g. for container-only repos. Otherwise finding no assets is an error.
+    description: Set to true if the release has no asset files, e.g. for container-only repos. Finding assets is then an error, as is finding none when false.
   dry-run:
     required: false
     default: 'false'
@@ -24,23 +24,18 @@ runs:
       shell: pwsh
       run: |
         $paths = '${{ inputs.asset-paths }}' -split ',' | ForEach-Object { $_.Trim() }
-        $existingPaths = @($paths | Where-Object { Test-Path $_ })
+        # Missing paths are ignored, the asset count is validated below.
+        $assets = @(Get-ChildItem -Path $paths -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        $hasNoAssets = '${{ inputs.has-no-assets }}' -eq 'true'
 
-        # Get-ChildItem doesn't accept an empty array.
-        $assets = @()
-        if ($existingPaths.Count -gt 0)
+        if ($assets.Count -eq 0 -and -not $hasNoAssets)
         {
-          $assets = @(Get-ChildItem -LiteralPath $existingPaths -File -Recurse | ForEach-Object { $_.FullName })
+          throw "No assets found under '${{ inputs.asset-paths }}'. Set 'has-no-assets' to true if this repo has no assets to attach."
         }
 
-        if ($assets.Count -eq 0)
+        if ($assets.Count -gt 0 -and $hasNoAssets)
         {
-          if ('${{ inputs.allow-no-assets }}' -ne 'true')
-          {
-            throw "No assets found under '${{ inputs.asset-paths }}'. Set 'allow-no-assets' to true if this repo has no assets to attach."
-          }
-
-          Write-Output "No assets found under '${{ inputs.asset-paths }}'. The draft release will have no attached files."
+          throw "'has-no-assets' is true, but assets were found under '${{ inputs.asset-paths }}': $assets"
         }
 
         Write-Output "Assets to attach: $assets"
