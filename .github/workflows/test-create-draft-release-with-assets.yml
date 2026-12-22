@@ -15,6 +15,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path test-assets/dir1/nested -Force | Out-Null
           New-Item -ItemType Directory -Path test-assets/dir2 -Force | Out-Null
+          New-Item -ItemType Directory -Path test-assets/empty -Force | Out-Null
           Set-Content -Path test-assets/dir1/file-a.txt -Value 'asset a'
           Set-Content -Path test-assets/dir1/nested/file-b.txt -Value 'asset b'
           Set-Content -Path test-assets/dir2/file-c.txt -Value 'asset c'
@@ -44,15 +45,46 @@ jobs:
           }
 
           Write-Output "OK"
-      - name: Create draft release when no asset paths exist
-        id: create-without-assets
+      - name: Create draft release when asset paths are missing
+        id: missing-paths
+        continue-on-error: true
         uses: ./.github/actions/create-draft-release-with-assets
         with:
           asset-paths: test-assets/missing1, test-assets/missing2
           dry-run: true
+      - name: Create draft release when asset path is empty
+        id: empty-path
+        continue-on-error: true
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/empty
+          dry-run: true
+      - name: Verify no assets is an error by default
+        run: |
+          $outcomes = [ordered]@{
+            'missing paths' = '${{ steps.missing-paths.outcome }}'
+            'empty path' = '${{ steps.empty-path.outcome }}'
+          }
+
+          foreach ($scenario in $outcomes.Keys)
+          {
+            if ($outcomes[$scenario] -ne 'failure')
+            {
+              throw "Expected the action to fail for '$scenario', but outcome was '$($outcomes[$scenario])'."
+            }
+          }
+
+          Write-Output "OK: failed as expected"
+      - name: Create draft release when no assets are allowed
+        id: allow-no-assets
+        uses: ./.github/actions/create-draft-release-with-assets
+        with:
+          asset-paths: test-assets/missing1, test-assets/missing2
+          allow-no-assets: true
+          dry-run: true
       - name: Verify no assets were resolved
         run: |
-          $assets = '${{ steps.create-without-assets.outputs.assets }}'
+          $assets = '${{ steps.allow-no-assets.outputs.assets }}'
 
           if ($assets -ne '')
           {
