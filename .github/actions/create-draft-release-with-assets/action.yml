@@ -5,10 +5,6 @@ inputs:
     required: false
     default: 'nugets,assets'
     description: Comma-separated paths where asset files are located
-  has-no-assets:
-    required: false
-    default: 'false'
-    description: Set to true if the release has no asset files, e.g. for container-only repos. Finding assets is then an error, as is finding none when false.
   dry-run:
     required: false
     default: 'false'
@@ -24,18 +20,12 @@ runs:
       shell: pwsh
       run: |
         $paths = '${{ inputs.asset-paths }}' -split ',' | ForEach-Object { $_.Trim() }
-        # Missing paths are ignored, the asset count is validated below.
+        # Missing paths are ignored, since some repos have no assets to attach.
         $assets = @(Get-ChildItem -Path $paths -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-        $hasNoAssets = '${{ inputs.has-no-assets }}' -eq 'true'
 
-        if ($assets.Count -eq 0 -and -not $hasNoAssets)
+        if ($assets.Count -eq 0)
         {
-          throw "No assets found under '${{ inputs.asset-paths }}'. Set 'has-no-assets' to true if this repo has no assets to attach."
-        }
-
-        if ($assets.Count -gt 0 -and $hasNoAssets)
-        {
-          throw "'has-no-assets' is true, but assets were found under '${{ inputs.asset-paths }}': $assets"
+          Write-Output "::warning::No assets found under '${{ inputs.asset-paths }}'. The draft release will have no attached files."
         }
 
         Write-Output "Assets to attach: $assets"
