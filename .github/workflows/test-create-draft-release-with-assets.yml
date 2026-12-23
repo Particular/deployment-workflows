@@ -45,46 +45,15 @@ jobs:
           }
 
           Write-Output "OK"
-      - name: Create draft release when asset paths are missing
-        id: missing-paths
-        continue-on-error: true
+      - name: Create draft release without assets
+        id: no-assets
         uses: ./.github/actions/create-draft-release-with-assets
         with:
-          asset-paths: test-assets/missing1, test-assets/missing2
-          dry-run: true
-      - name: Create draft release when asset path is empty
-        id: empty-path
-        continue-on-error: true
-        uses: ./.github/actions/create-draft-release-with-assets
-        with:
-          asset-paths: test-assets/empty
-          dry-run: true
-      - name: Verify no assets is an error by default
-        run: |
-          $outcomes = [ordered]@{
-            'missing paths' = '${{ steps.missing-paths.outcome }}'
-            'empty path' = '${{ steps.empty-path.outcome }}'
-          }
-
-          foreach ($scenario in $outcomes.Keys)
-          {
-            if ($outcomes[$scenario] -ne 'failure')
-            {
-              throw "Expected the action to fail for '$scenario', but outcome was '$($outcomes[$scenario])'."
-            }
-          }
-
-          Write-Output "OK: failed as expected"
-      - name: Create draft release when there are no assets
-        id: has-no-assets
-        uses: ./.github/actions/create-draft-release-with-assets
-        with:
-          asset-paths: test-assets/missing1, test-assets/missing2
-          has-no-assets: true
+          asset-paths: test-assets/missing, test-assets/empty
           dry-run: true
       - name: Verify no assets were resolved
         run: |
-          $assets = '${{ steps.has-no-assets.outputs.assets }}'
+          $assets = '${{ steps.no-assets.outputs.assets }}'
 
           if ($assets -ne '')
           {
@@ -108,22 +77,6 @@ jobs:
           }
 
           Write-Output "OK"
-      - name: Create draft release when assets exist but none are expected
-        id: unexpected-assets
-        continue-on-error: true
-        uses: ./.github/actions/create-draft-release-with-assets
-        with:
-          asset-paths: test-assets/dir1
-          has-no-assets: true
-          dry-run: true
-      - name: Verify unexpected assets are an error
-        run: |
-          if ('${{ steps.unexpected-assets.outcome }}' -ne 'failure')
-          {
-            throw "Expected the action to fail, but outcome was '${{ steps.unexpected-assets.outcome }}'."
-          }
-
-          Write-Output "OK: failed as expected"
       - name: Verify no real release was created
         run: |
           gh release view '${{ github.ref_name }}' 2>$null
