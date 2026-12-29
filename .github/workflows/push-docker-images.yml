@@ -138,7 +138,7 @@ jobs:
         uses: actions/checkout@v7.0.1
       - name: Update Docker Hub Description - ${{ matrix.image.name }}
         if: ${{ needs.determine-image-configurations.outputs.latest == 'true' && !inputs.dry-run }}
-        uses: peter-evans/dockerhub-description@v5.0.0
+        uses: peter-evans/dockerhub-description@v5.0.1
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
